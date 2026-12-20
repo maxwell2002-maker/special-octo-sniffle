@@ -1104,7 +1104,7 @@ document.getElementById("exportBtn").onclick = async () => {
 
     link.href = url;
     link.download =
-      `photo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      `photo-backup-kancolle-${new Date().toISOString().slice(0, 10)}.json`;
 
     document.body.appendChild(link);
     link.click();
