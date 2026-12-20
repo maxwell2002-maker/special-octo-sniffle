@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>写真アルバム管理(艦これ)</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: sans-serif;
+  background: #faffb9;
+  color: #222;
+}
+
+h1 {
+  font-size: 24px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+button {
+  cursor: pointer;
+}
+
+.toolbar button {
+  padding: 10px 15px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: white;
+}
+
+#searchInput {
+  width: 100%;
+  max-width: 400px;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+#stats {
+  margin: 15px 0;
+  font-weight: bold;
+}
+
+#cardContainer {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 15px;
+}
+
+.card {
+  position: relative;
+  background: white;
+  border-radius: 10px;
+  overflow: visible;
+  box-shadow: 0 2px 8px #0002;
+  cursor: pointer;
+}
+
+.card:has(.menu) {
+  z-index: 100;
+}
+
+.thumb {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  display: block;
+  border-radius: 10px 10px 0 0;
+}
+
+.pos-top {
+  object-position: center top;
+}
+
+.pos-center {
+  object-position: center center;
+}
+
+.pos-bottom {
+  object-position: center bottom;
+}
+
+.title {
+  padding: 12px 40px 12px 10px;
+  overflow-wrap: anywhere;
+}
+
+.menuBtn {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  border: none;
+  background: transparent;
+  font-size: 24px;
+  padding: 5px 10px;
+}
+
+.menu {
+  position: absolute;
+  right: 5px;
+  bottom: 42px;
+  z-index: 10;
+  min-width: 155px;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 3px 12px #0003;
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  padding: 11px;
+  text-align: left;
+  border: none;
+  background: white;
+}
+
+.menu button:hover {
+  background: #eee;
+}
+
+.menu .delete {
+  color: #c62828;
+}
+
+.placeholder {
+  min-height: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 55px;
+  color: #888;
+  border: 2px dashed #bbb;
+  box-shadow: none;
+}
+
+.placeholder:hover {
+  background: #e9edf3;
+}
+
+button:focus-visible,
+input:focus-visible,
+.card:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.delete-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 15px;
+}
+
+.delete-modal.hidden {
+  display: none;
+}
+
+.delete-panel {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 650px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+#deletePhotoList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.delete-photo {
+  position: relative;
+  cursor: pointer;
+}
+
+.delete-photo img {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.delete-photo input {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 20px;
+  height: 20px;
+}
+
+.delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.delete-actions button {
+  padding: 10px;
+  cursor: pointer;
+}
+
+/* スマホ表示 */
+@media screen and (max-width: 600px) {
+
+  /* アルバムを縦1列にする */
+  #cardContainer {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  /* カードを画面幅いっぱいにする */
+  .card {
+    width: 100%;
+  }
+
+  /* サムネイルの高さ */
+  .thumb {
+    height: 220px;
+  }
+
+  /* タイトル */
+  .title {
+    font-size: 16px;
+    padding: 15px 45px 15px 12px;
+  }
+
+  /* 三点リーダー */
+  .menuBtn {
+    font-size: 26px;
+  }
+
+  #stats {
+    font-size: 13px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+  }
+
+  .toolbar {
+    gap: 8px;
+  }
+
+  .toolbar button {
+    flex: 1;
+    padding: 10px 5px;
+    font-size: 13px;
+  }
+
+  #searchInput {
+    max-width: 100%;
+  }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>写真アルバム管理</h1>
+
+<div class="toolbar">
+  <button id="addBtn">写真を追加</button>
+  <button id="exportBtn">JSON保存</button>
+  <button id="importBtn">JSON読み込み</button>
+</div>
+
+<input
+  type="file"
+  id="fileInput"
+  accept="image/*"
+  multiple
+  hidden
+>
+
+<input
+  type="file"
+  id="albumFileInput"
+  accept="image/*"
+  multiple
+  hidden
+>
+
+<input
+  type="file"
+  id="jsonInput"
+  accept=".json,application/json"
+  hidden
+>
+
+<input
+  type="search"
+  id="searchInput"
+  placeholder="アルバムタイトルを検索"
+>
+
+<div id="stats" aria-live="polite"></div>
+
+<div id="cardContainer"></div>
+
+<div id="deleteModal" class="delete-modal hidden">
+  <div class="delete-panel">
+
+    <h2>削除する写真を選択</h2>
+
+    <p>削除したい写真を選択してください。</p>
+
+    <div id="deletePhotoList"></div>
+
+    <div class="delete-actions">
+      <button id="cancelDeleteBtn">
+        キャンセル
+      </button>
+
+      <button id="confirmDeleteBtn">
+        選択した写真を削除
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const DB_NAME = "PhotoManagerDB";
+const STORE_NAME = "albums";
+
+let db;
+let photos = [];
+
+const cardContainer =
+  document.getElementById("cardContainer");
+
+const fileInput =
+  document.getElementById("fileInput");
+
+const albumFileInput =
+  document.getElementById("albumFileInput");
+
+let selectedAlbum = null;
+
+const jsonInput =
+  document.getElementById("jsonInput");
+
+const searchInput =
+  document.getElementById("searchInput");
+
+const stats =
+  document.getElementById("stats");
+
+const thumbnailURLs = [];
+
+function clearThumbnailURLs() {
+  thumbnailURLs.forEach(url => URL.revokeObjectURL(url));
+  thumbnailURLs.length = 0;
+}
+
+// 既存アルバムへの写真追加
+function addPhotosToAlbum(photo) {
+
+  selectedAlbum = photo;
+
+  albumFileInput.value = "";
+
+  albumFileInput.click();
+}
+
+let deleteTargetAlbum = null;
+let deletePhotoURLs = [];
+
+const deleteModal =
+  document.getElementById("deleteModal");
+
+const deletePhotoList =
+  document.getElementById("deletePhotoList");
+
+
+// 写真削除画面を開く
+function openDeletePhotos(photo) {
+
+  deleteTargetAlbum = photo;
+
+  deletePhotoList.innerHTML = "";
+
+  deletePhotoURLs.forEach(url => URL.revokeObjectURL(url));
+  deletePhotoURLs = [];
+
+  photo.files.forEach((file, index) => {
+
+    const label = document.createElement("label");
+    label.className = "delete-photo";
+
+    const img = document.createElement("img");
+
+    const url = URL.createObjectURL(file);
+    deletePhotoURLs.push(url);
+
+    img.src = url;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = index;
+
+    label.appendChild(img);
+    label.appendChild(checkbox);
+
+    deletePhotoList.appendChild(label);
+
+  });
+
+  deleteModal.classList.remove("hidden");
+}
+
+
+async function createThumbnail(file) {
+
+  const bitmap = await createImageBitmap(file);
+
+  const maxWidth = 300;
+  const maxHeight = 300;
+
+  const ratio = Math.min(
+    maxWidth / bitmap.width,
+    maxHeight / bitmap.height,
+    1
+  );
+
+  const width = Math.round(bitmap.width * ratio);
+  const height = Math.round(bitmap.height * ratio);
+
+  const canvas = document.createElement("canvas");
+
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext("2d");
+
+  ctx.drawImage(bitmap, 0, 0, width, height);
+
+  bitmap.close();
+
+  return new Promise(resolve => {
+
+    canvas.toBlob(
+      blob => resolve(blob),
+      "image/jpeg",
+      0.75
+    );
+
+  });
+}
+
+// 写真削除画面を閉じる
+function closeDeletePhotos() {
+
+  deleteModal.classList.add("hidden");
+
+  deletePhotoURLs.forEach(url => URL.revokeObjectURL(url));
+  deletePhotoURLs = [];
+
+  deletePhotoList.innerHTML = "";
+  deleteTargetAlbum = null;
+
+}
+
+
+// キャンセル
+document.getElementById("cancelDeleteBtn")
+  .onclick = closeDeletePhotos;
+
+
+// 選択した写真を削除
+document.getElementById("confirmDeleteBtn")
+  .onclick = async () => {
+
+    if (!deleteTargetAlbum) return;
+
+    const selected = Array.from(
+      deletePhotoList.querySelectorAll(
+        'input[type="checkbox"]:checked'
+      )
+    ).map(input => Number(input.value));
+
+    if (selected.length === 0) {
+      alert("削除する写真を選択してください。");
+      return;
+    }
+
+    if (!confirm(`${selected.length}枚の写真を削除しますか？`)) {
+      return;
+    }
+
+    const album = deleteTargetAlbum;
+
+    const remainingFiles = album.files.filter(
+      (_, index) => !selected.includes(index)
+    );
+
+    try {
+
+      if (remainingFiles.length === 0) {
+
+        // 全写真を削除した場合はアルバムごと削除
+        await deleteAlbum(album.id);
+
+        photos = photos.filter(
+          p => p.id !== album.id
+        );
+
+      } else {
+
+        const updated = {
+          ...album,
+          files: remainingFiles
+        };
+
+        await saveAlbum(updated);
+
+        Object.assign(album, updated);
+
+      }
+
+      closeDeletePhotos();
+
+      renderCards();
+
+    } catch (error) {
+
+      alert("写真の削除に失敗しました。");
+      console.error(error);
+
+    }
+
+  };
+
+
+
+// ファイル選択後の処理
+albumFileInput.addEventListener("change", async e => {
+
+  const files = Array.from(e.target.files)
+    .filter(file => file.type.startsWith("image/"));
+
+  if (files.length === 0 || !selectedAlbum) return;
+
+  const album = selectedAlbum;
+
+  const updated = {
+    ...album,
+    files: [...album.files, ...files]
+  };
+
+  try {
+
+    await saveAlbum(updated);
+
+    Object.assign(album, updated);
+
+    renderCards();
+
+    alert(`${files.length}枚の写真を追加しました。`);
+
+  } catch (error) {
+
+    alert("写真の追加に失敗しました。");
+    console.error(error);
+
+  } finally {
+
+    selectedAlbum = null;
+    albumFileInput.value = "";
+
+  }
+
+});
+
+
+// IndexedDBを開く
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+
+    request.onupgradeneeded = e => {
+      const database = e.target.result;
+
+      if (!database.objectStoreNames.contains(STORE_NAME)) {
+        database.createObjectStore(
+          STORE_NAME,
+          { keyPath: "id" }
+        );
+      }
+    };
+
+    request.onsuccess = e => {
+      db = e.target.result;
+      resolve();
+    };
+
+    request.onerror = () => reject(request.error);
+  });
+}
+
+// IndexedDBの操作をPromise化
+function runTransaction(mode, operation) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, mode);
+    const store = tx.objectStore(STORE_NAME);
+
+    let result;
+
+    try {
+      result = operation(store);
+    } catch (error) {
+      tx.abort();
+      reject(error);
+      return;
+    }
+
+    tx.oncomplete = () => resolve(result?.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+function saveAlbum(album) {
+  return runTransaction("readwrite", store => store.put(album));
+}
+
+function deleteAlbum(id) {
+  return runTransaction("readwrite", store => store.delete(id));
+}
+
+async function loadAlbums() {
+
+  photos = await runTransaction(
+    "readonly",
+    store => store.getAll()
+  );
+
+  // 新しいアルバムを先頭に並べる
+  photos.sort((a, b) => {
+    return Number(b.createdAt ?? b.id) -
+           Number(a.createdAt ?? a.id);
+  });
+
+  renderCards();
+}
+
+// IDは削除や復元で重複しないようにする
+function createID() {
+  return crypto.randomUUID();
+}
+
+function nextAlbumTitle() {
+  const numbers = photos.map(photo => {
+    const match = /^アルバム (\d+)$/.exec(photo.title);
+    return match ? Number(match[1]) : 0;
+  });
+
+  return `アルバム ${Math.max(0, ...numbers) + 1}`;
+}
+
+// 写真追加
+fileInput.addEventListener("change", async e => {
+  const files = Array.from(e.target.files)
+    .filter(file => file.type.startsWith("image/"));
+
+  fileInput.value = "";
+
+  if (files.length === 0) return;
+
+  try {
+
+    // サムネイル用の縮小画像を生成
+    const thumbnail = await createThumbnail(files[0]);
+
+    const album = {
+      id: createID(),
+      createdAt: Date.now(),
+      title: nextAlbumTitle(),
+      files,
+      thumbnail,
+      thumbnailPosition: "center"
+    };
+
+    await saveAlbum(album);
+
+    // 新しいアルバムを先頭に追加
+    photos.unshift(album);
+
+    renderCards();
+
+  } catch (error) {
+    alert("写真の保存に失敗しました。");
+    console.error(error);
+  }
+});
+
+
+
+document.getElementById("addBtn").onclick = () => {
+  fileInput.click();
+};
+
+// 検索
+searchInput.addEventListener("input", renderCards);
+
+// 件数表示
+// 容量を見やすい単位に変換
+function formatSize(bytes) {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+
+  if (bytes < 1024 ** 2) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  if (bytes < 1024 ** 3) {
+    return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  }
+
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+}
+
+// 件数・保存容量表示
+async function updateStats() {
+  const albumCount = photos.length;
+
+  const photoCount = photos.reduce(
+    (total, album) => total + album.files.length,
+    0
+  );
+
+  let storageText = "保存容量：取得不可";
+
+  try {
+    const estimate = await navigator.storage.estimate();
+
+    storageText =
+      `保存容量：${formatSize(estimate.usage)} / ${formatSize(estimate.quota)}`;
+
+  } catch (error) {
+    console.error("保存容量の取得に失敗:", error);
+  }
+
+  stats.textContent =
+    `アルバム数：${albumCount}件　` +
+    `写真枚数：${photoCount}枚　` +
+    storageText;
+}
+
+// カード表示
+function renderCards() {
+  clearThumbnailURLs();
+  cardContainer.innerHTML = "";
+
+  updateStats();
+
+  const keyword = searchInput.value
+    .trim()
+    .toLocaleLowerCase();
+
+  const filtered = photos.filter(photo =>
+    photo.title.toLocaleLowerCase().includes(keyword)
+  );
+
+  filtered.forEach(photo => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `${photo.title}を開く`);
+
+    const img = document.createElement("img");
+    img.className =
+      `thumb pos-${photo.thumbnailPosition || "center"}`;
+
+    const url = URL.createObjectURL(
+      photo.thumbnail || photo.files[0]
+    );
+    thumbnailURLs.push(url);
+    img.src = url;
+    img.alt = photo.title;
+
+    card.appendChild(img);
+
+    const title = document.createElement("div");
+    title.className = "title";
+    title.textContent = photo.title;
+    card.appendChild(title);
+
+    const menuBtn = document.createElement("button");
+    menuBtn.className = "menuBtn";
+    menuBtn.textContent = "⋮";
+    menuBtn.setAttribute("aria-label", "アルバムの設定");
+    card.appendChild(menuBtn);
+
+    // カードクリック時のみ別タブを開く
+    card.addEventListener("click", () => {
+      openAlbumTab(photo);
+    });
+
+    card.addEventListener("keydown", e => {
+      if (e.target !== card) return;
+
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openAlbumTab(photo);
+      }
+    });
+
+    // 三点リーダーのクリックは親に伝えない
+    menuBtn.addEventListener("click", e => {
+      e.stopPropagation();
+
+      const existing = card.querySelector(".menu");
+
+      document.querySelectorAll(".menu").forEach(menu => {
+        menu.remove();
+      });
+
+      if (existing) return;
+
+      createMenu(card, photo);
+    });
+
+    cardContainer.appendChild(card);
+  });
+
+  
+}
+
+// メニュー生成
+function createMenu(card, photo) {
+  const menu = document.createElement("div");
+  menu.className = "menu";
+
+  // メニュー内の操作を親カードに伝えない
+  menu.addEventListener("click", e => {
+    e.stopPropagation();
+  });
+
+  const actions = [
+    ["写真を追加", "addPhotos"],
+    ["写真を削除", "deletePhotos"],
+    ["タイトル変更", "rename"],
+    ["サムネイル上", "top"],
+    ["サムネイル中央", "center"],
+    ["サムネイル下", "bottom"],
+    ["アルバムを削除", "delete"]
+  ];
+
+  actions.forEach(([label, action]) => {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.type = "button";
+
+    if (action === "delete") {
+      button.className = "delete";
+    }
+
+    button.addEventListener("click", async e => {
+      e.stopPropagation();
+
+      // 写真を追加
+    if (action === "addPhotos") {
+
+    addPhotosToAlbum(photo);
+
+    return;
+    }
+
+
+    // 写真を削除
+    if (action === "deletePhotos") {
+
+    openDeletePhotos(photo);
+
+    return;
+    }
+
+      if (action === "rename") {
+        const text = prompt("タイトル", photo.title);
+
+        if (text === null || !text.trim()) return;
+
+        const updated = {
+          ...photo,
+          title: text.trim()
+        };
+
+        try {
+          await saveAlbum(updated);
+          Object.assign(photo, updated);
+          renderCards();
+        } catch (error) {
+          alert("タイトル変更に失敗しました。");
+          console.error(error);
+        }
+
+        return;
+      }
+
+      if (["top", "center", "bottom"].includes(action)) {
+        const updated = {
+          ...photo,
+          thumbnailPosition: action
+        };
+
+        try {
+          await saveAlbum(updated);
+          Object.assign(photo, updated);
+          renderCards();
+        } catch (error) {
+          alert("サムネイル位置の保存に失敗しました。");
+          console.error(error);
+        }
+
+        return;
+      }
+
+      if (action === "delete") {
+        if (!confirm(`「${photo.title}」を削除しますか？`)) {
+          return;
+        }
+
+        try {
+          await deleteAlbum(photo.id);
+          photos = photos.filter(p => p.id !== photo.id);
+          renderCards();
+        } catch (error) {
+          alert("削除に失敗しました。");
+          console.error(error);
+        }
+      }
+    });
+
+    menu.appendChild(button);
+  });
+
+  card.appendChild(menu);
+}
+
+// メニュー外をクリックしたら閉じる
+document.addEventListener("click", e => {
+  if (!e.target.closest(".menu, .menuBtn")) {
+    document.querySelectorAll(".menu").forEach(menu => {
+      menu.remove();
+    });
+  }
+});
+
+
+// 別タブでアルバム表示
+function openAlbumTab(photo) {
+  // クリック直後に開くことでポップアップ制限を避ける
+  const tab = window.open("", "_blank");
+
+  if (!tab) {
+    alert("新しいタブを開けませんでした。ポップアップ設定を確認してください。");
+    return;
+  }
+
+  const doc = tab.document;
+
+  doc.title = photo.title;
+
+  const style = doc.createElement("style");
+  style.textContent = `
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #171717;
+      color: white;
+      font-family: sans-serif;
+    }
+
+    header {
+      padding: 14px;
+      text-align: center;
+      font-size: 18px;
+      overflow-wrap: anywhere;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin: 0;
+    }
+  `;
+
+  doc.head.appendChild(style);
+
+  const header = doc.createElement("header");
+  header.textContent = photo.title;
+  doc.body.appendChild(header);
+
+  const main = doc.createElement("main");
+  doc.body.appendChild(main);
+
+  const urls = [];
+
+  photo.files.forEach(file => {
+    const img = doc.createElement("img");
+    const url = URL.createObjectURL(file);
+
+    urls.push(url);
+    img.src = url;
+    img.alt = photo.title;
+    img.loading = "lazy";
+
+    main.appendChild(img);
+  });
+
+  // タブが閉じられたら画像URLを解放
+  tab.addEventListener("pagehide", () => {
+    urls.forEach(url => URL.revokeObjectURL(url));
+  });
+
+  doc.close();
+}
+
+// Blob/FileをBase64に変換
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+
+    reader.readAsDataURL(file);
+  });
+}
+
+// JSON保存
+document.getElementById("exportBtn").onclick = async () => {
+  try {
+    const albums = [];
+
+    for (const photo of photos) {
+      const files = [];
+
+      for (const file of photo.files) {
+        files.push({
+          name: file.name,
+          type: file.type,
+          lastModified: file.lastModified,
+          data: await fileToDataURL(file)
+        });
+      }
+
+      albums.push({
+        id: photo.id,
+        title: photo.title,
+        thumbnailPosition: photo.thumbnailPosition,
+        files,
+        createdAt: photo.createdAt,
+      });
+    }
+
+    const backup = {
+      format: "PhotoManagerBackup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      albums
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(backup)],
+      { type: "application/json" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download =
+      `photo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) {
+    alert("JSON保存に失敗しました。");
+    console.error(error);
+  }
+};
+
+// JSON読み込みボタン
+document.getElementById("importBtn").onclick = () => {
+  jsonInput.click();
+};
+
+// Base64をFileに戻す
+async function dataURLToFile(dataURL, name, lastModified) {
+  if (typeof dataURL !== "string" ||
+      !dataURL.startsWith("data:image/")) {
+    throw new Error("画像データの形式が不正です。");
+  }
+
+  const response = await fetch(dataURL);
+  const blob = await response.blob();
+
+  return new File(
+    [blob],
+    name || "image",
+    {
+      type: blob.type,
+      lastModified: lastModified || Date.now()
+    }
+  );
+}
+
+// JSON読み込み
+jsonInput.addEventListener("change", async e => {
+  const file = e.target.files[0];
+  jsonInput.value = "";
+
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const backup = JSON.parse(text);
+
+    if (
+      backup.format !== "PhotoManagerBackup" ||
+      backup.version !== 1 ||
+      !Array.isArray(backup.albums)
+    ) {
+      throw new Error("対応していないバックアップ形式です。");
+    }
+
+    const restored = [];
+
+    for (const item of backup.albums) {
+      if (!Array.isArray(item.files) || item.files.length === 0) {
+        throw new Error("写真が含まれていないアルバムがあります。");
+      }
+
+      const files = [];
+
+      for (const entry of item.files) {
+        files.push(
+          await dataURLToFile(
+            entry.data,
+            entry.name,
+            entry.lastModified
+          )
+        );
+      }
+
+      restored.push({
+        id: createID(),
+        title: String(item.title || "アルバム"),
+        thumbnailPosition:
+          ["top", "center", "bottom"].includes(item.thumbnailPosition)
+            ? item.thumbnailPosition
+            : "center",
+        files,
+        createdAt: Number.isFinite(Number(item.createdAt))
+        ? Number(item.createdAt)
+        : Date.now(),
+      });
+    }
+
+    // 現在のDBをJSONの内容で置き換える
+  if (!confirm(
+    `${restored.length}件のアルバムを読み込みます。\n\n` +
+    "現在保存されているアルバムはすべて削除され、" +
+    "JSONの内容に置き換えられます。\n\n" +
+    "よろしいですか？"
+  )) {
+    return;
+  }
+
+  // IndexedDBを一括更新
+  await runTransaction("readwrite", store => {
+
+    // 既存アルバムをすべて削除
+    store.clear();
+
+    // JSONから復元したアルバムを保存
+    restored.forEach(album => {
+      store.put(album);
+    });
+
+  });
+
+  // 更新後のDBを読み込む
+  await loadAlbums();
+
+  alert("JSONの内容でデータベースを置き換えました。");
+
+  } catch (error) {
+    alert(`JSON読み込みに失敗しました。\n${error.message}`);
+    console.error(error);
+  }
+});
+
+// 初期化
+(async function init() {
+  try {
+    await openDB();
+    await loadAlbums();
+  } catch (error) {
+    alert("データベースを開けませんでした。");
+    console.error(error);
+  }
+})();
+</script>
+
+</body>
+</html>
